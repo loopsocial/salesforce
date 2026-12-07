@@ -85,22 +85,9 @@ exports.dashboard = function () {
                             getGraphQLJSONObj.storeId=storeId;
                             getGraphQLJSONObj.accessToken=getRefreshTokenResponse.access_token;
                             getGraphQLJSONObj.refreshToken=getRefreshTokenResponse.refresh_token;
-                            //----------------------refresh token call function--------//
-                            var getTokenJSONObj = {};
-                            var tokenData = oauthCOObj.custom.fireworkAccessTokenObject;
-                            var authTokenObjectData = (typeof tokenData === 'string') ? JSON.parse(tokenData) : tokenData;
-                            var refreshToken=authTokenObjectData.refresh_token;
-                            getTokenJSONObj.clientSecret=oauthCOObj.custom.fireworkClientSecret;
-                            getTokenJSONObj.clientId=oauthCOObj.custom.fireworkClientId;
-                            getTokenJSONObj.shortCode=oauthCOObj.custom.fireworkShortCode;
-                            getTokenJSONObj.fworganizationid=oauthCOObj.custom.fireworkOrgId;
-                            getTokenJSONObj.refresh_token=refreshToken;
-                            var getrefreshTokenJobObj =require('~/cartridge/scripts/oauth/getRefreshTokenAPI');
-                            var getrefreshTokenJobResponse = getrefreshTokenJobObj.refreshTokenfun(getTokenJSONObj);
-                            var getrefreshTokenJobJsonObj = JSON.parse(getrefreshTokenJobResponse);
-                            Transaction.begin();
-                                oauthCOObj.custom.fireworkAccessTokenObject=getrefreshTokenJobResponse;
-                            Transaction.commit();
+                            // The SCAPI (SLAS) token is refreshed only by the refresh job. Refreshing it here too
+                            // let a dashboard load and a job run use the same refresh token at the same time.
+                            // updateGraphFun sends the SLAS access token the job has stored.
                             //-----------------oauth data------------------------//
                             var getBusinessStoreObj =require('~/cartridge/scripts/firework/updateGraphQLAPI');
                             var getBusinessStorResponse = getBusinessStoreObj.updateGraphFun(getGraphQLJSONObj);
