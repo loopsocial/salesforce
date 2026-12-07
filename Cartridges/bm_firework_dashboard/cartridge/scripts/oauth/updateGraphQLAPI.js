@@ -30,7 +30,7 @@ function updateGraphFun(getAccessToken,graphQLData)
 		}
 		var refreshToken='';var accessToken='';var code_verifier='';
 		var code_challenge='';var usid='';var code='';var org_id='';
-		var short_code='';var tenant_id='';var site_id='';var clientPwd='';
+		var short_code='';var tenant_id='';var site_id='';
 		var client_id='';
 			code_verifier=graphQLData.code_verifier;
 			code_challenge=graphQLData.code_challenge;
@@ -40,7 +40,6 @@ function updateGraphFun(getAccessToken,graphQLData)
 			short_code=graphQLData.short_code;
 			tenant_id=graphQLData.tenant_id;
 			site_id=dw.system.Site.current.ID;
-			clientPwd=graphQLData.client_secret;
 			client_id=graphQLData.client_id;
 		    var refreshToken=graphQLData.refreshToken;
 		    var accessToken=graphQLData.accessToken;

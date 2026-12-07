@@ -31,7 +31,6 @@ var PreferencesModel = require('bm_firework_dashboard/cartridge/models/fwPrefere
 						 var short_code=oauthCOObj.custom.fireworkShortCode;
 						 var tenant_id=oauthCOObj.custom.fireworkTenantId;
 						 var site_id=dw.system.Site.current.ID;
-						 var clientPwd=oauthCOObj.custom.fireworkClientSecret;
 						 var client_id=oauthCOObj.custom.fireworkClientId;
 						 //-----------------firwork object data------------------------//
 						 var businessOauthData=JSON.parse(FireworkCOObj.custom.fireworkBusinessOauthData);
@@ -58,7 +57,6 @@ var PreferencesModel = require('bm_firework_dashboard/cartridge/models/fwPrefere
 						 getGraphQLJSONObj.code_verifier=code_verifier;
 						 getGraphQLJSONObj.code_challenge=code_challenge;
 						 getGraphQLJSONObj.client_id=client_id;
-						 getGraphQLJSONObj.client_secret=clientPwd;
 						 getGraphQLJSONObj.short_code=short_code;
 						 getGraphQLJSONObj.tenant_id=tenant_id;
 						 getGraphQLJSONObj.code=code;
