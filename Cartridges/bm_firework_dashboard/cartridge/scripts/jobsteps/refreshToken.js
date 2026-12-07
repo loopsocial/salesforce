@@ -9,6 +9,40 @@ var guard = require('~/cartridge/scripts/guard');
 var CustomObjectModel = require('bm_firework_dashboard/cartridge/models/fwCustomObjectModel.js');
 var PreferencesModel = require('bm_firework_dashboard/cartridge/models/fwPreferencesModel.js');
 
+var slasLogger = Logger.getLogger('firework', 'RefreshToken');
+
+/**
+ * Parses the stored SLAS token object. It can be stored as a string, a
+ * double-stringified string, or an object.
+ *
+ * @param {*} tokenData - Value of FireworkOauthCO.fireworkAccessTokenObject
+ * @returns {Object|null} The token object, or null if it can't be parsed
+ */
+function parseStoredToken(tokenData) {
+	try {
+		var parsed = (typeof tokenData === 'string') ? JSON.parse(tokenData) : tokenData;
+		if (typeof parsed === 'string') {
+			parsed = JSON.parse(parsed);
+		}
+		return parsed || null;
+	} catch (e) {
+		return null;
+	}
+}
+
+/**
+ * @param {string} response - Raw SLAS token response
+ * @returns {boolean} true if the response has an access token and no error
+ */
+function isValidTokenResponse(response) {
+	try {
+		var parsed = JSON.parse(response);
+		return !!(parsed && !parsed.error && parsed.access_token);
+	} catch (e) {
+		return false;
+	}
+}
+
 /**
  * The main function.
  *
@@ -50,48 +84,48 @@ var run = function run() {
 									Transaction.commit();
 								 }
 								//---------------------------end--------------------------------------//
+								//----------------------SCAPI (SLAS) token--------------------------//
 								var getTokenJSONObj = {};
-								var tokenData = oauthCOObj.custom.fireworkAccessTokenObject;
-								
-								// Debug logging - remove after fixing
-								Logger.info('Token data type: ' + typeof tokenData);
-								Logger.info('Token data raw: ' + String(tokenData).substring(0, 200));
-								
-								var authTokenObjectData = (typeof tokenData === 'string') ? JSON.parse(tokenData) : tokenData;
-								
-								// Check if we need to parse again (double-stringified data)
-								if (typeof authTokenObjectData === 'string') {
-									Logger.info('Token was double-stringified, parsing again');
-									authTokenObjectData = JSON.parse(authTokenObjectData);
-								}
-								
-								var refreshToken=authTokenObjectData.refresh_token;
-								
-								// Debug logging
-								Logger.info('Refresh token exists: ' + (refreshToken ? 'yes' : 'no'));
-								
-								if (!refreshToken) {
-									return new Status(Status.ERROR, 'ERROR', 'No refresh_token found in stored data. Stored data keys: ' + Object.keys(authTokenObjectData || {}).join(', '));
-								}
-								
 								getTokenJSONObj.clientSecret=oauthCOObj.custom.fireworkClientSecret;
 								getTokenJSONObj.clientId=oauthCOObj.custom.fireworkClientId;
 								getTokenJSONObj.shortCode=oauthCOObj.custom.fireworkShortCode;
 								getTokenJSONObj.fworganizationid=oauthCOObj.custom.fireworkOrgId;
-								getTokenJSONObj.refresh_token=refreshToken;
-							//----------------------refresh token call function--------//
-							var getrefreshTokenJobObj =require('~/cartridge/scripts/oauth/getRefreshTokenAPI');
-							var getrefreshTokenJobResponse = getrefreshTokenJobObj.refreshTokenfun(getTokenJSONObj);
-							//return new Status(Status.ERROR, 'ERROR', JSON.stringify(getrefreshTokenJobResponse));
-							var getrefreshTokenJobJsonObj = JSON.parse(getrefreshTokenJobResponse);
-							
-							// Check if SCAPI token refresh failed
-							if (getrefreshTokenJobJsonObj.error || !getrefreshTokenJobJsonObj.access_token) {
-								return new Status(Status.ERROR, 'ERROR', 'SCAPI token refresh failed: ' + JSON.stringify(getrefreshTokenJobJsonObj));
-							}
-							
+
+								var authTokenObjectData = parseStoredToken(oauthCOObj.custom.fireworkAccessTokenObject);
+								var slasTokenResponse = null;
+								var refreshError = 'No refresh_token found in stored data';
+
+								// 1. Normal path: exchange the stored refresh token.
+								if (authTokenObjectData && authTokenObjectData.refresh_token) {
+									getTokenJSONObj.refresh_token=authTokenObjectData.refresh_token;
+									var getrefreshTokenJobObj =require('~/cartridge/scripts/oauth/getRefreshTokenAPI');
+									var getrefreshTokenJobResponse = getrefreshTokenJobObj.refreshTokenfun(getTokenJSONObj);
+									if (isValidTokenResponse(getrefreshTokenJobResponse)) {
+										slasTokenResponse = getrefreshTokenJobResponse;
+									} else {
+										refreshError = getrefreshTokenJobResponse;
+									}
+								}
+
+								// 2. Fallback: get a new guest token with client_credentials. This works for private
+								//    SLAS clients; a public client still needs a reconnect in Business Manager.
+								if (!slasTokenResponse) {
+									slasLogger.warn('SCAPI token refresh failed, requesting a new guest token with client_credentials. Refresh error: {0}', refreshError);
+									var getGuestTokenObj =require('~/cartridge/scripts/oauth/getGuestTokenAPI');
+									var getGuestTokenResponse = getGuestTokenObj.guestTokenFun(getTokenJSONObj);
+									if (!isValidTokenResponse(getGuestTokenResponse)) {
+										return new Status(Status.ERROR, 'ERROR', 'SCAPI token refresh failed: ' + refreshError + ' | client_credentials fallback failed: ' + getGuestTokenResponse);
+									}
+									slasTokenResponse = getGuestTokenResponse;
+									slasLogger.warn('SCAPI guest token recovered with client_credentials.');
+								}
+
+								var slasTokenObj = JSON.parse(slasTokenResponse);
 								Transaction.begin();
-									oauthCOObj.custom.fireworkAccessTokenObject=getrefreshTokenJobResponse;
+									oauthCOObj.custom.fireworkAccessTokenObject=slasTokenResponse;
+									if (slasTokenObj.usid) {
+										oauthCOObj.custom.fireworkUsId=slasTokenObj.usid;
+									}
 								Transaction.commit();
 								//-----------------oauth data------------------------//
 								var updateGraphQLForTokenDataObj =require('~/cartridge/scripts/oauth/updateGraphQLForTokenDataAPI');
