@@ -98,7 +98,16 @@ var privateClientidRegistrationService = LocalServiceRegistry.createService("fws
         return msg;
     }
 });
-var getAccessTokenService = LocalServiceRegistry.createService("fwsalesforce.service.shop", {
+/**
+ * Creates a new SLAS token service instance (form-encoded POST with Basic auth).
+ * Callers that set service.URL should use a fresh instance per call: the shared
+ * instance below keeps its URL, so a second call in the same request or job run
+ * would append the token path twice.
+ *
+ * @returns {dw.svc.HTTPService} A new service instance
+ */
+function createAccessTokenService() {
+	return LocalServiceRegistry.createService("fwsalesforce.service.shop", {
 	createRequest: function(svc:HTTPService, args){
 		if(args) {
 			svc.setRequestMethod(args.Method);
@@ -129,6 +138,8 @@ var getAccessTokenService = LocalServiceRegistry.createService("fwsalesforce.ser
         return msg;
     }
 });
+}
+var getAccessTokenService = createAccessTokenService();
 var graphQLCredService = LocalServiceRegistry.createService("firework.http.dashboard.service", {
 	createRequest: function(svc:HTTPService, args){
 		svc.setRequestMethod(args.Method);
@@ -157,5 +168,6 @@ module.exports = {
 	getauthorizeGuestService:getauthorizeGuestService,
 	privateClientidRegistrationService:privateClientidRegistrationService,
 	getAccessTokenService:getAccessTokenService,
+	createAccessTokenService:createAccessTokenService,
 	graphQLCredService:graphQLCredService
 };
