@@ -101,9 +101,41 @@ function success() {
                     oauthCOObj.custom.fireworkTenantId = tenantId;
                     oauthCOObj.custom.fireworkCliToken = getTokenResponseJsonObj.access_token;
                     Transaction.commit();
-                    var authorizeGuestObj = require('~/cartridge/scripts/oauth/authorizeGuestAPI');
-                    var redirectURL = authorizeGuestObj.authorizeGuestFun(fworganizationid, callbackUrl, fwclientid, shortCode);
-                    response.redirect(redirectURL);
+                    // The SLAS client is private, so get the guest token directly with client_credentials.
+                    // The browser guest login (/oauth2/authorize with hint=guest + PKCE) only works for
+                    // public clients; for a private client SLAS answers 401 "incorrect client type".
+                    var getGuestTokenObj = require('~/cartridge/scripts/oauth/getGuestTokenAPI');
+                    var guestTokenResponse = getGuestTokenObj.guestTokenFun({
+                        clientId: oauthCOObj.custom.fireworkClientId,
+                        clientSecret: oauthCOObj.custom.fireworkClientSecret,
+                        shortCode: oauthCOObj.custom.fireworkShortCode,
+                        fworganizationid: oauthCOObj.custom.fireworkOrgId
+                    });
+                    var guestTokenObj = JSON.parse(guestTokenResponse);
+                    if (guestTokenObj && !guestTokenObj.error && guestTokenObj.access_token) {
+                        Transaction.begin();
+                        oauthCOObj.custom.fireworkAccessTokenObject = guestTokenResponse;
+                        if (guestTokenObj.usid) {
+                            oauthCOObj.custom.fireworkUsId = guestTokenObj.usid;
+                        }
+                        Transaction.commit();
+                        var FireworkCOObj = CustomObjectMgr.getCustomObject('FireworkCO', dw.system.Site.current.ID);
+                        if (FireworkCOObj != null) {
+                            //-----------------send all data to Firework after getting the token------------
+                            var updateGraphQLForTokenDataObj = require('~/cartridge/scripts/oauth/updateGraphQLForTokenDataAPI');
+                            var updateGraphQLForTokenDataResponse = updateGraphQLForTokenDataObj.updateGraphQLForTokenData();
+                            ISML.renderTemplate('oauth/success', { updateGraphQLForTokenDataResponse: updateGraphQLForTokenDataResponse });
+                        }
+                        else {
+                            ISML.renderTemplate('oauth/configDashboard');
+                        }
+                        return;
+                    }
+                    var guestErrorMsg = {
+                        status: 'failed',
+                        message: 'Failed to get SCAPI guest token: ' + guestTokenResponse
+                    };
+                    ISML.renderTemplate('oauth/errorMsg', { errorMsg: guestErrorMsg });
                     return;
                 }
             }
@@ -115,6 +147,7 @@ function success() {
             status: 'failed',
             message: "error has occurred " + e
         };
+        ISML.renderTemplate('oauth/errorMsg', { errorMsg: errorMsg });
     }
     return;
 }
