@@ -40,7 +40,7 @@ function createGraphFun(graphQLData) {
 	}
 	var refreshToken = ''; var accessToken = ''; var code_verifier = '';
 	var code_challenge = ''; var usid = ''; var code = ''; var org_id = '';
-	var short_code = ''; var tenant_id = ''; var site_id = '';
+	var short_code = ''; var tenant_id = ''; var site_id = ''; var clientPwd = '';
 	var client_id = '';
 	var oauthCOObj = CustomObjectMgr.getCustomObject('FireworkOauthCO', dw.system.Site.current.ID);
 	if (oauthCOObj != null) {
@@ -56,6 +56,7 @@ function createGraphFun(graphQLData) {
 		short_code = oauthCOObj.custom.fireworkShortCode;
 		tenant_id = oauthCOObj.custom.fireworkTenantId;
 		site_id = dw.system.Site.current.ID;
+		clientPwd = oauthCOObj.custom.fireworkClientSecret;
 		client_id = oauthCOObj.custom.fireworkClientId;
 	}
 	var fwAccessToken = graphQLData.accessToken;
