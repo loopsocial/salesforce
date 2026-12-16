@@ -23,7 +23,8 @@ function refreshTokenfun(getAccessTokenObj)
 	var htmlError = '<div id="saErroroauthRegister">Something went wrong.</div>';
 	var key =fwclientid + ":" + fwclientsecret;
 	let token =Encoding.toBase64(Bytes(key));
-	var service:Service =restService.getAccessTokenService;
+	// Fresh instance: the job may make a second token call (client_credentials) in the same run.
+	var service:Service =restService.createAccessTokenService();
 	service.URL=service.URL.replace('{fireworkShortCode}',shortCode);
 	service.URL += '/shopper/auth/v1/organizations/'+fworganizationid+'/oauth2/token';
     var result:Result = service.call({

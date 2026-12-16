@@ -17,7 +17,10 @@ function privateClientidRegistrationfun(token,tenantId,fwClientId,fwSecret,redir
 	var tenantRegisterJSONObj = {};
 	    tenantRegisterJSONObj.clientId=fwClientId.toString();
 		tenantRegisterJSONObj.name='Firework';
-		tenantRegisterJSONObj.isPrivateClient=false;
+		// Private client: SLAS tokens are only used server side (the refresh job and Firework's backend),
+		// so the secret stays confidential. Private clients get reusable refresh tokens and can get a
+		// new guest token with client_credentials, so a lost refresh response no longer breaks the job.
+		tenantRegisterJSONObj.isPrivateClient=true;
 		tenantRegisterJSONObj.ecomTenant=tenantId.toString();
 		tenantRegisterJSONObj.secret=fwSecret.toString();
 		tenantRegisterJSONObj.ecomSite=dw.system.Site.current.ID;
